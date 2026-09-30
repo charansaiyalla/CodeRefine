@@ -1,4 +1,4 @@
-# CodeRefine 🚀
+# CodeRefine 
 
 **Transform Your Code with AI**
 
@@ -6,7 +6,7 @@ An AI-powered code analysis and optimization platform that provides instant feed
 
 ![CodeRefine Banner](https://img.shields.io/badge/AI-Powered-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![React](https://img.shields.io/badge/React-18.x-61dafb) ![Flask](https://img.shields.io/badge/Flask-3.x-000000) ![Python](https://img.shields.io/badge/Python-3.8+-3776ab)
 
-## ✨ Features
+## Features
 
 - **Instant Code Analysis** - Real-time code quality scoring and metrics
 - **Multi-Language Support** - C++, Java, Python, and more
@@ -16,7 +16,7 @@ An AI-powered code analysis and optimization platform that provides instant feed
 - **Project Management** - Organize and track multiple coding projects
 - **User Authentication** - Secure login with Google/GitHub OAuth support
 
-## 🏗️ Architecture
+## Architecture
 
 ### Frontend
 - **React 18** with Vite for fast development
@@ -30,7 +30,7 @@ An AI-powered code analysis and optimization platform that provides instant feed
 - **Google Gemini API** integration for code analysis
 - Session-based authentication
 
-## 📋 Prerequisites
+## Prerequisites
 
 Before you begin, ensure you have the following installed:
 
@@ -39,7 +39,7 @@ Before you begin, ensure you have the following installed:
 - **npm** or **yarn**
 - **pip** (Python package manager)
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Clone the Repository
 
@@ -106,7 +106,7 @@ npm run dev
 ```
 The frontend will run on `http://localhost:5173`
 
-## 🎯 Usage
+## Usage
 
 1. **Sign Up/Login** - Create an account or login with Google/GitHub
 2. **Create a Project** - Start a new coding project from the dashboard
@@ -115,7 +115,7 @@ The frontend will run on `http://localhost:5173`
 5. **Review Results** - View code quality score, errors, and suggestions
 6. **Optimize** - Apply suggested improvements to enhance your code
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 coderefine/
@@ -169,7 +169,7 @@ coderefine/
 └── README.md               # This file
 ```
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 ### Frontend
 - React 18
@@ -188,7 +188,7 @@ coderefine/
 - npm for package management
 - pip for Python dependencies
 
-## 🐛 Debugging & Troubleshooting
+## Debugging & Troubleshooting
 
 ### Common Issues
 
@@ -222,7 +222,7 @@ FLASK_DEBUG=1
 
 View React development tools in browser console for component debugging.
 
-## 📊 API Endpoints
+## API Endpoints
 
 ### Authentication
 - `POST /api/auth/login` - User login
@@ -241,7 +241,7 @@ View React development tools in browser console for component debugging.
 - `POST /api/analyze` - Analyze code snippet
 - `POST /api/refine` - Get optimization suggestions
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please follow these steps:
 
@@ -251,21 +251,21 @@ Contributions are welcome! Please follow these steps:
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-## 📝 License
+## License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
 
-## 👨‍💻 Authors
+## Authors
 
-- Your Name - [@charansaiyalla](https://github.com/charansaiyalla)
+- Charan Sai Yalla - [@charansaiyalla](https://github.com/charansaiyalla)
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - Google Gemini AI for powering the code analysis
 - React and Flask communities for excellent documentation
 - Vite for blazing-fast development experience
 
-## 📧 Contact
+## Contact
 
 For questions or support, reach out at: charanysai1307@gmail.com
 
