@@ -12,14 +12,20 @@ import {
   Sparkles,
 } from "lucide-react";
 import ScoreRing from "./ScoreRing";
+import ScoreChart from "./ScoreChart";
 import { severityTone } from "../lib/format";
 import { collectIssues, splitComplexity } from "../lib/analysis";
 
 
-export default function AnalysisPanel({ analysis, loading, stale, onJump, onRerun, onShowDiff, onApply }) {
+/**
+ * streamText: raw JSON the AI has written so far (shown as live progress while it streams).
+ * history:    project score history for the Score tab; omitted for drafts.
+ * readOnly:   shared view: no re-run or apply.
+ */
+export default function AnalysisPanel({ analysis, loading, streamText, stale, onJump, onRerun, onShowDiff, onApply, history, readOnly = false }) {
   const [tab, setTab] = useState("issues");
 
-  if (loading) return <PanelSkeleton />;
+  if (loading) return streamText ? <StreamProgress text={streamText} /> : <PanelSkeleton />;
 
   if (!analysis) {
     return (
@@ -29,8 +35,13 @@ export default function AnalysisPanel({ analysis, loading, stale, onJump, onReru
         </div>
         <h3>No analysis yet</h3>
         <p>
-          Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> or click Analyze.
+          {readOnly ? "This file hasn't been analyzed." : <>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> or click Analyze.</>}
         </p>
+        {history?.length > 0 && (
+          <div className="panel-empty-chart">
+            <ScoreChart points={history} />
+          </div>
+        )}
       </div>
     );
   }
@@ -76,7 +87,7 @@ export default function AnalysisPanel({ analysis, loading, stale, onJump, onReru
         </div>
       )}
 
-      {stale && (
+      {stale && !readOnly && (
         <div className="panel-stale">
           <span>Code changed since this analysis</span>
           <button className="btn btn-ghost btn-sm" onClick={onRerun}>
@@ -168,7 +179,7 @@ export default function AnalysisPanel({ analysis, loading, stale, onJump, onReru
 
         {tab === "rewrite" &&
           (hasRewrite ? (
-            <Rewrite analysis={analysis} onShowDiff={onShowDiff} onApply={onApply} />
+            <Rewrite analysis={analysis} onShowDiff={onShowDiff} onApply={onApply} readOnly={readOnly} />
           ) : (
             <div className="panel-empty small">
               <Sparkles />
@@ -176,7 +187,12 @@ export default function AnalysisPanel({ analysis, loading, stale, onJump, onReru
             </div>
           ))}
 
-        {tab === "score" && <ScoreBreakdown breakdown={analysis.score_breakdown} />}
+        {tab === "score" && (
+          <>
+            <ScoreBreakdown breakdown={analysis.score_breakdown} />
+            {history && <ScoreChart points={history} />}
+          </>
+        )}
       </div>
     </div>
   );
@@ -201,7 +217,7 @@ function AllClear({ text }) {
   );
 }
 
-function Rewrite({ analysis, onShowDiff, onApply }) {
+function Rewrite({ analysis, onShowDiff, onApply, readOnly }) {
   const opt = analysis.optimization || {};
   const cmp = opt.complexity_comparison || {};
   return (
@@ -226,14 +242,18 @@ function Rewrite({ analysis, onShowDiff, onApply }) {
           ))}
         </ul>
       )}
-      <div className="rewrite-actions">
-        <button className="btn btn-secondary btn-sm" onClick={onShowDiff}>
-          <GitCompare /> View diff
-        </button>
-        <button className="btn btn-primary btn-sm" onClick={onApply}>
-          <Check /> Apply
-        </button>
-      </div>
+      {readOnly ? (
+        <pre className="rewrite-code">{analysis.optimized_code}</pre>
+      ) : (
+        <div className="rewrite-actions">
+          <button className="btn btn-secondary btn-sm" onClick={onShowDiff}>
+            <GitCompare /> Review changes
+          </button>
+          <button className="btn btn-primary btn-sm" onClick={onApply}>
+            <Check /> Apply all
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -267,6 +287,66 @@ function ScoreBreakdown({ breakdown = {} }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const PHASES = [
+  ["optimization", "Explaining the rewrite"],
+  ["optimized_code", "Writing a rewrite"],
+  ["suggestions", "Looking for improvements"],
+  ["security_analysis", "Checking security"],
+  ["errors", "Looking for bugs"],
+  ["time_complexity", "Working out complexity"],
+  ["summary", "Reading your code"],
+];
+
+/** Live view of a streaming review, read out of the partial JSON as it arrives. */
+function StreamProgress({ text }) {
+  const field = (key) => {
+    const m = text.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)`));
+    if (!m) return "";
+    try {
+      return JSON.parse(`"${m[1].replace(/\\$/, "")}"`);
+    } catch {
+      return m[1];
+    }
+  };
+  const summary = field("summary");
+  const time = field("time_complexity").split(" - ")[0];
+  const space = field("space_complexity").split(" - ")[0];
+  const found = (text.match(/"severity"\s*:/g) || []).length;
+  const ideas = (text.match(/"problem"\s*:/g) || []).length;
+  const phase = PHASES.find(([key]) => text.includes(`"${key}"`))?.[1] || "Starting";
+
+  return (
+    <div className="panel-content stream" aria-busy="true" aria-live="polite">
+      <div className="stream-phase">
+        <span className="pulse-dot" />
+        {phase}
+      </div>
+      <p className="stream-summary">
+        {summary || <span className="skeleton" style={{ display: "block", height: 12, width: "80%" }} />}
+        {summary && <span className="caret" />}
+      </p>
+      <div className="metrics">
+        <div className="metric">
+          <span className="metric-label">Time</span>
+          <code className="metric-value">{time || "…"}</code>
+        </div>
+        <div className="metric">
+          <span className="metric-label">Space</span>
+          <code className="metric-value">{space || "…"}</code>
+        </div>
+      </div>
+      <div className="stream-counts">
+        <span>
+          <strong>{found}</strong> issue{found === 1 ? "" : "s"}
+        </span>
+        <span>
+          <strong>{ideas}</strong> suggestion{ideas === 1 ? "" : "s"}
+        </span>
+      </div>
+    </div>
   );
 }
 

@@ -10,6 +10,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import Editor from "./pages/Editor";
+import SharedView from "./pages/SharedView";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
               <Route path="/editor/:id" element={<RequireAuth><Editor /></RequireAuth>} />
               <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
               <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+              <Route path="/s/:token" element={<SharedView />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>

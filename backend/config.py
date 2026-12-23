@@ -48,6 +48,11 @@ RATE_LIMITS = {
     "analyze_user": os.environ.get("RATE_LIMIT_ANALYZE_USER", "20 per minute;400 per day"),
     "auth": os.environ.get("RATE_LIMIT_AUTH", "10 per minute"),
     "password_reset": os.environ.get("RATE_LIMIT_PASSWORD_RESET", "5 per hour"),
+    "chat_guest": os.environ.get("RATE_LIMIT_CHAT_GUEST", "8 per minute;60 per day"),
+    "chat_user": os.environ.get("RATE_LIMIT_CHAT_USER", "20 per minute;500 per day"),
+    "run_guest": os.environ.get("RATE_LIMIT_RUN_GUEST", "10 per minute"),
+    "run_user": os.environ.get("RATE_LIMIT_RUN_USER", "30 per minute"),
+    "import": os.environ.get("RATE_LIMIT_IMPORT", "10 per minute"),
 }
 RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
 

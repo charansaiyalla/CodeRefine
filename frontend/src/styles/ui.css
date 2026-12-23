@@ -682,3 +682,160 @@ kbd {
     background-position: -200% 0;
   }
 }
+
+/* ---------- Phase 3 shared pieces ---------- */
+.menu-left {
+  right: auto;
+  left: 0;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
+.menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: none;
+}
+
+.menu-hint {
+  margin-left: auto;
+}
+
+.icon-btn.icon-btn-xs {
+  width: 24px;
+  height: 24px;
+}
+
+.icon-btn.icon-btn-xs svg {
+  width: 14px;
+  height: 14px;
+}
+
+.icon-btn.active {
+  color: var(--text);
+  background: var(--bg-active);
+}
+
+.input.input-xs {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+.input.input-sm {
+  height: var(--h-control-sm);
+  font-size: 13px;
+}
+
+.input.invalid {
+  border-color: var(--danger);
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.link-btn:hover {
+  color: var(--accent);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--text-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.chip.active {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.spinner.spinner-xs {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+}
+
+.skeleton-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--bg-active);
+  border: 1px solid var(--border-strong);
+  transition: background var(--dur) var(--ease);
+  position: relative;
+}
+
+.switch span::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition: translate var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.switch input:checked + span {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch input:checked + span::after {
+  translate: 16px 0;
+  background: var(--accent-fg);
+}
+
+.switch input:focus-visible + span {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.tone-accent { color: var(--accent); }
+.tone-danger { color: var(--danger); }
+.tone-warn { color: var(--warn); }

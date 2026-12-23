@@ -58,6 +58,70 @@ export const api = {
   updateProject: (id, data) => request(`/api/projects/${id}`, { method: "PUT", body: data }),
   deleteProject: (id) => request(`/api/projects/${id}`, { method: "DELETE" }),
 
+  // files
+  createFile: (pid, data) => request(`/api/projects/${pid}/files`, { method: "POST", body: data }),
+  updateFile: (pid, fid, data) => request(`/api/projects/${pid}/files/${fid}`, { method: "PUT", body: data }),
+  deleteFile: (pid, fid) => request(`/api/projects/${pid}/files/${fid}`, { method: "DELETE" }),
+
+  // versions, scores, sharing
+  listVersions: (pid) => request(`/api/projects/${pid}/versions`),
+  createVersion: (pid, label = "") => request(`/api/projects/${pid}/versions`, { method: "POST", body: { label } }),
+  getVersion: (pid, vid) => request(`/api/projects/${pid}/versions/${vid}`),
+  restoreVersion: (pid, vid) => request(`/api/projects/${pid}/versions/${vid}/restore`, { method: "POST" }),
+  scores: (pid) => request(`/api/projects/${pid}/scores`),
+  share: (pid) => request(`/api/projects/${pid}/share`, { method: "POST" }),
+  unshare: (pid) => request(`/api/projects/${pid}/share`, { method: "DELETE" }),
+  shared: (token) => request(`/api/share/${encodeURIComponent(token)}`),
+
+  // run, import
+  capabilities: () => request("/api/capabilities"),
+  run: (language, code, stdin) => request("/api/run", { method: "POST", body: { language, code, stdin } }),
+  importGithub: (url) => request("/api/import/github", { method: "POST", body: { url } }),
+  importGithubFiles: (data) => request("/api/import/github/files", { method: "POST", body: data }),
+
   // analysis
   analyze: (code, language) => request("/api/analyze", { method: "POST", body: { code, language } }),
+  analyzeStream: (body, onEvent, signal) => stream("/api/analyze/stream", body, onEvent, signal),
+  chatStream: (body, onEvent, signal) => stream("/api/chat/stream", body, onEvent, signal),
 };
+
+/** POST and read a text/event-stream response, calling onEvent for each `data:` JSON message. */
+async function stream(path, body, onEvent, signal) {
+  let res;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (err.name === "AbortError") throw err;
+    throw new ApiError("Can't reach the server. Check that the backend is running.", 0);
+  }
+  if (!res.ok) {
+    const data = res.headers.get("content-type")?.includes("application/json") ? await res.json() : null;
+    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      if (block.startsWith("data: ")) {
+        try {
+          onEvent(JSON.parse(block.slice(6)));
+        } catch {
+          // Ignore a malformed event.
+        }
+      }
+    }
+  }
+}

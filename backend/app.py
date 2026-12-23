@@ -1,10 +1,12 @@
 """CodeRefine API."""
 
+import json
 import logging
+import os
 import secrets
 from urllib.parse import urlparse
 
-from flask import Flask, g, jsonify, redirect, request, session
+from flask import Flask, Response, g, jsonify, redirect, request, session, stream_with_context
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -12,8 +14,11 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
 import mailer
+import github_import
 import oauth
-from ai_service import analyze
+import projects
+import runner
+from ai_service import analyze, analyze_stream, chat_stream
 from auth import (
     change_password,
     clear_session_cookie,
@@ -31,14 +36,7 @@ from auth import (
     update_profile,
 )
 from db import init_db
-from projects import (
-    SUPPORTED_LANGUAGES,
-    create_user_project,
-    delete_user_project,
-    get_user_project,
-    list_user_projects,
-    update_user_project,
-)
+from projects import SUPPORTED_LANGUAGES, ProjectError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -248,10 +246,15 @@ def oauth_disconnect(provider):
 
 # ---------- projects ----------
 
+@app.errorhandler(ProjectError)
+def project_error(exc):
+    return jsonify({"error": exc.message}), exc.status
+
+
 @app.get("/api/projects")
 @require_auth
 def get_projects():
-    return jsonify(list_user_projects(
+    return jsonify(projects.list_user_projects(
         g.user_id,
         search_query=request.args.get("search"),
         sort_by=request.args.get("sort_by", "updated_at"),
@@ -262,16 +265,13 @@ def get_projects():
 @app.post("/api/projects")
 @require_auth
 def create_project():
-    project, err = create_user_project(g.user_id, body())
-    if err:
-        return jsonify({"error": err}), 400
-    return jsonify(project), 201
+    return jsonify(projects.create_user_project(g.user_id, body())), 201
 
 
 @app.get("/api/projects/<int:project_id>")
 @require_auth
 def get_project(project_id):
-    project = get_user_project(g.user_id, project_id)
+    project = projects.get_user_project(g.user_id, project_id)
     if not project:
         return jsonify({"error": "Project not found"}), 404
     return jsonify(project)
@@ -280,24 +280,137 @@ def get_project(project_id):
 @app.put("/api/projects/<int:project_id>")
 @require_auth
 def update_project(project_id):
-    project, err = update_user_project(g.user_id, project_id, body())
-    if err:
-        return jsonify({"error": err}), 404 if "not found" in err.lower() else 400
-    return jsonify(project)
+    return jsonify(projects.update_user_project(g.user_id, project_id, body()))
 
 
 @app.delete("/api/projects/<int:project_id>")
 @require_auth
 def delete_project(project_id):
-    if not delete_user_project(g.user_id, project_id):
+    if not projects.delete_user_project(g.user_id, project_id):
         return jsonify({"error": "Project not found"}), 404
     return jsonify({"ok": True})
 
 
+@app.post("/api/projects/<int:project_id>/files")
+@require_auth
+def create_file(project_id):
+    return jsonify(projects.create_file(g.user_id, project_id, body())), 201
+
+
+@app.put("/api/projects/<int:project_id>/files/<int:file_id>")
+@require_auth
+def update_file(project_id, file_id):
+    return jsonify(projects.update_file(g.user_id, project_id, file_id, body()))
+
+
+@app.delete("/api/projects/<int:project_id>/files/<int:file_id>")
+@require_auth
+def delete_file(project_id, file_id):
+    projects.delete_file(g.user_id, project_id, file_id)
+    return jsonify({"ok": True})
+
+
+@app.get("/api/projects/<int:project_id>/versions")
+@require_auth
+def list_versions(project_id):
+    return jsonify({"versions": projects.list_versions(g.user_id, project_id)})
+
+
+@app.post("/api/projects/<int:project_id>/versions")
+@require_auth
+def create_version(project_id):
+    vid = projects.create_version(g.user_id, project_id, body().get("label"))
+    return jsonify({"id": vid, "created": vid is not None}), 201 if vid else 200
+
+
+@app.get("/api/projects/<int:project_id>/versions/<int:version_id>")
+@require_auth
+def get_version(project_id, version_id):
+    return jsonify(projects.get_version(g.user_id, project_id, version_id))
+
+
+@app.post("/api/projects/<int:project_id>/versions/<int:version_id>/restore")
+@require_auth
+def restore_version(project_id, version_id):
+    return jsonify(projects.restore_version(g.user_id, project_id, version_id))
+
+
+@app.get("/api/projects/<int:project_id>/scores")
+@require_auth
+def get_scores(project_id):
+    return jsonify({"scores": projects.score_history(g.user_id, project_id)})
+
+
+@app.post("/api/projects/<int:project_id>/share")
+@require_auth
+def share_project(project_id):
+    return jsonify({"token": projects.enable_share(g.user_id, project_id)})
+
+
+@app.delete("/api/projects/<int:project_id>/share")
+@require_auth
+def unshare_project(project_id):
+    projects.disable_share(g.user_id, project_id)
+    return jsonify({"ok": True})
+
+
+@app.get("/api/share/<token>")
+def shared_project(token):
+    project = projects.get_shared_project(token)
+    if not project:
+        return jsonify({"error": "This link doesn't exist or was turned off"}), 404
+    return jsonify(project)
+
+
+# ---------- capabilities, run, import ----------
+
+@app.get("/api/capabilities")
+def capabilities():
+    return jsonify({
+        "run_languages": runner.available_languages(),
+        "run_provider": runner.provider() or None,
+        "ai_configured": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+    })
+
+
+def run_limit():
+    return config.RATE_LIMITS["run_user" if current_user_id() else "run_guest"]
+
+
+@app.post("/api/run")
+@limiter.limit(run_limit)
+def run_route():
+    data = body()
+    try:
+        return jsonify(runner.run_code(str(data.get("language", "")), data.get("code"), data.get("stdin") or ""))
+    except runner.RunError as exc:
+        return jsonify({"error": exc.message}), exc.status
+
+
+@app.post("/api/import/github")
+@limiter.limit(lambda: config.RATE_LIMITS["import"])
+def import_github():
+    try:
+        return jsonify(github_import.resolve(body().get("url")))
+    except github_import.ImportError_ as exc:
+        return jsonify({"error": exc.message}), exc.status
+
+
+@app.post("/api/import/github/files")
+@limiter.limit(lambda: config.RATE_LIMITS["import"])
+def import_github_files():
+    data = body()
+    try:
+        files = github_import.fetch_files(data.get("owner"), data.get("repo"), data.get("ref"),
+                                          data.get("paths"), data.get("base"))
+        return jsonify({"files": files})
+    except github_import.ImportError_ as exc:
+        return jsonify({"error": exc.message}), exc.status
+
+
 # ---------- analysis ----------
 
-def validated_code():
-    data = body()
+def validated_code(data):
     code = data.get("code")
     if not isinstance(code, str) or not code.strip():
         return None, None, "Code cannot be empty"
@@ -310,20 +423,80 @@ def validated_code():
     return code, language, None
 
 
+def _record(data, result):
+    """If the analysis is for a file in the caller's project, keep it with the file and in score history."""
+    uid = current_user_id()
+    try:
+        project_id, file_id = int(data.get("project_id")), int(data.get("file_id"))
+    except (TypeError, ValueError):
+        return
+    if uid:
+        projects.record_analysis(uid, project_id, file_id, result)
+
+
 @app.post("/api/analyze")
 @limiter.limit(analyze_limit)
 def analyze_route():
-    code, language, err = validated_code()
+    data = body()
+    code, language, err = validated_code(data)
     if err:
         return jsonify({"error": err}), 400
-    return jsonify(analyze(code, language))
+    result = analyze(code, language)
+    _record(data, result)
+    return jsonify(result)
+
+
+def sse(events):
+    def generate():
+        for event in events:
+            yield f"data: {json.dumps(event)}\n\n"
+    return Response(stream_with_context(generate()), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/analyze/stream")
+@limiter.limit(analyze_limit)
+def analyze_stream_route():
+    data = body()
+    code, language, err = validated_code(data)
+    if err:
+        return jsonify({"error": err}), 400
+    current_user_id()  # resolve before streaming
+
+    def events():
+        for event in analyze_stream(code, language):
+            if event["type"] == "result":
+                _record(data, event["data"])
+            yield event
+    return sse(events())
+
+
+def chat_limit():
+    return config.RATE_LIMITS["chat_user" if current_user_id() else "chat_guest"]
+
+
+@app.post("/api/chat/stream")
+@limiter.limit(chat_limit)
+def chat_route():
+    data = body()
+    code, language, err = validated_code(data)
+    if err:
+        return jsonify({"error": err}), 400
+    question = str(data.get("question") or "").strip()
+    if not question:
+        return jsonify({"error": "Ask a question"}), 400
+    if len(question) > 2000:
+        return jsonify({"error": "Question is too long"}), 400
+    history = data.get("history") if isinstance(data.get("history"), list) else []
+    selection = data.get("selection") if isinstance(data.get("selection"), str) else ""
+    return sse(chat_stream(code, language, question, history, str(data.get("path") or "")[:200], selection))
 
 
 @app.post("/api/refine")
 @limiter.limit(analyze_limit)
 def refine_route():
     """Kept for API clients; the optimization now comes from the same single analysis call."""
-    code, language, err = validated_code()
+    code, language, err = validated_code(body())
     if err:
         return jsonify({"error": err}), 400
     result = analyze(code, language)
@@ -365,5 +538,4 @@ def server_error(_e):
 
 
 if __name__ == "__main__":
-    import os
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), debug=config.DEBUG)

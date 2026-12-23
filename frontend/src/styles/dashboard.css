@@ -192,3 +192,32 @@
     width: 100%;
   }
 }
+
+.page-head-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.project-card-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.sparkline {
+  display: block;
+  overflow: visible;
+}
+
+.sparkline path {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sparkline circle {
+  fill: var(--series);
+}

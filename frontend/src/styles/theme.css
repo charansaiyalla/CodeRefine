@@ -50,6 +50,8 @@
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
   --overlay: rgba(4, 5, 7, 0.68);
   --grid-line: rgba(255, 255, 255, 0.035);
+  /* Chart series colour, checked for lightness band and contrast on the dark surface. */
+  --series: #2fa880;
 }
 
 [data-theme="light"] {
@@ -84,4 +86,5 @@
   --shadow-lg: 0 24px 64px rgba(16, 17, 20, 0.14);
   --overlay: rgba(17, 18, 21, 0.35);
   --grid-line: rgba(0, 0, 0, 0.04);
+  --series: #0e9a6e;
 }

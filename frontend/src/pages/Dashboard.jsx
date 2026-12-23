@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FolderPlus, Pencil, Plus, Search, Trash2, FileCode2 } from "lucide-react";
+import { FileCode2, FolderPlus, Globe, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import AppHeader from "../components/AppHeader";
+import ImportModal from "../components/ImportModal";
 import Modal from "../components/Modal";
+import { Sparkline } from "../components/ScoreChart";
 import { useAuth, useToast } from "../context/contexts";
 import { LANGUAGES, SAMPLES, languageLabel } from "../lib/languages";
 import { scoreTone, timeAgo } from "../lib/format";
 import { api } from "../services/api";
 import "../styles/dashboard.css";
+import { GitHubIcon } from "../components/ProviderButtons";
 
 const SORTS = [
   { value: "updated_at:desc", label: "Recently edited" },
@@ -60,9 +63,14 @@ export default function Dashboard() {
             <h1>Projects</h1>
             <p>{firstName ? `Hi ${firstName}.` : "Your saved code."}</p>
           </div>
-          <button className="btn btn-primary" onClick={() => setDialog({ type: "create" })}>
-            <Plus /> New project
-          </button>
+          <div className="page-head-actions">
+            <button className="btn btn-secondary" onClick={() => setDialog({ type: "import" })}>
+              <GitHubIcon /> Import
+            </button>
+            <button className="btn btn-primary" onClick={() => setDialog({ type: "create" })}>
+              <Plus /> New project
+            </button>
+          </div>
         </div>
 
         <div className="stats">
@@ -124,14 +132,23 @@ export default function Dashboard() {
                   <span className="badge">
                     <FileCode2 /> {languageLabel(p.language)}
                   </span>
-                  {p.quality_score != null && (
-                    <span className={`badge badge-${scoreTone(p.quality_score)}`}>{p.quality_score}</span>
+                  {p.shared && (
+                    <span className="badge" title="Shared with a link">
+                      <Globe />
+                    </span>
                   )}
+                  <span className="project-card-score">
+                    <Sparkline values={p.recent_scores} />
+                    {p.quality_score != null && (
+                      <span className={`badge badge-${scoreTone(p.quality_score)}`}>{p.quality_score}</span>
+                    )}
+                  </span>
                 </div>
                 <h3>{p.name}</h3>
                 {p.description && <p className="project-desc">{p.description}</p>}
                 <div className="project-meta">
                   <span>
+                    {p.file_count > 1 && `${p.file_count} files · `}
                     {p.line_count} {p.line_count === 1 ? "line" : "lines"} · {timeAgo(p.updated_at)}
                   </span>
                   <div className="project-actions" onClick={(e) => e.stopPropagation()}>
@@ -156,6 +173,21 @@ export default function Dashboard() {
           onClose={() => setDialog(null)}
           onSubmit={async (values) => {
             const created = await api.createProject({ ...values, code: SAMPLES[values.language] || "" });
+            navigate(`/editor/${created.id}`);
+          }}
+        />
+      )}
+      {dialog?.type === "import" && (
+        <ImportModal
+          submitLabel="Create project"
+          onClose={() => setDialog(null)}
+          onImport={async (files, meta) => {
+            const created = await api.createProject({
+              name: meta.repo || meta.name,
+              language: files[0].language,
+              files,
+            });
+            toast("Project created", "success");
             navigate(`/editor/${created.id}`);
           }}
         />

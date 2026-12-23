@@ -455,6 +455,104 @@ def static_review(code, language):
 
 # ---------- public ----------
 
+def _with_fallback(code, language, exc):
+    result = static_review(code, language)
+    result.update(engine="basic", is_ai_generated=False, notice=f"{exc.message}. Showing a basic check.",
+                  notice_code=exc.code, cached=False)
+    return result
+
+
+def analyze_stream(code, language):
+    """
+    Yield events for a streaming review:
+      {"type": "delta", "text": "..."}  raw JSON text as the model writes it
+      {"type": "result", "data": {...}} the final normalized analysis (always last)
+    """
+    key = _cache_key(code, language)
+    cached = _cache_get(key)
+    if cached:
+        cached["cached"] = True
+        yield {"type": "result", "data": cached}
+        return
+
+    try:
+        client = _client()
+        from google.genai import types
+
+        stream = client.models.generate_content_stream(
+            model=GEMINI_MODEL,
+            contents=PROMPT.format(language=language, numbered=_number_lines(code)),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2),
+        )
+        parts = []
+        for chunk in stream:
+            text = getattr(chunk, "text", None) or ""
+            if text:
+                parts.append(text)
+                yield {"type": "delta", "text": text}
+        try:
+            raw = _parse_json("".join(parts))
+        except ValueError:
+            raise AIUnavailable("ai_bad_response", "AI returned an unreadable answer")
+        result = normalize(raw, code)
+        result.update(engine="ai", is_ai_generated=True, notice=None, notice_code=None)
+        _cache_put(key, result)
+        result["cached"] = False
+        yield {"type": "result", "data": result}
+    except AIUnavailable as exc:
+        yield {"type": "result", "data": _with_fallback(code, language, exc)}
+    except Exception as exc:
+        config.log.warning("Gemini stream failed: %s", exc)
+        yield {"type": "result", "data": _with_fallback(code, language, _friendly_error(exc))}
+
+
+CHAT_SYSTEM = """You help a developer understand and improve their {language} code.
+Answer in plain, short paragraphs. Use fenced code blocks for code. Be specific to the code below.
+If the question isn't about programming, politely steer back to the code.
+
+File: {path}
+{selection}
+Code (line numbers are for reference only):
+{numbered}
+"""
+
+
+def chat_stream(code, language, question, history=None, path="", selection=""):
+    """Yield {"type": "delta", "text"} events, then {"type": "done"} or {"type": "error", "message"}."""
+    try:
+        client = _client()
+        from google.genai import types
+
+        contents = []
+        for msg in (history or [])[-10:]:
+            if isinstance(msg, dict) and msg.get("role") in ("user", "assistant") and isinstance(msg.get("text"), str):
+                role = "user" if msg["role"] == "user" else "model"
+                contents.append(types.Content(role=role, parts=[types.Part(text=msg["text"][:4000])]))
+        contents.append(types.Content(role="user", parts=[types.Part(text=question)]))
+
+        sel = f"The user selected this part:\n```\n{selection[:4000]}\n```\n" if selection else ""
+        stream = client.models.generate_content_stream(
+            model=GEMINI_MODEL,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=CHAT_SYSTEM.format(language=language, path=path or "untitled",
+                                                      selection=sel, numbered=_number_lines(code)),
+                temperature=0.4,
+            ),
+        )
+        for chunk in stream:
+            text = getattr(chunk, "text", None) or ""
+            if text:
+                yield {"type": "delta", "text": text}
+        yield {"type": "done"}
+    except AIUnavailable as exc:
+        yield {"type": "error", "message": exc.message, "code": exc.code}
+    except Exception as exc:
+        config.log.warning("Gemini chat failed: %s", exc)
+        err = _friendly_error(exc)
+        yield {"type": "error", "message": err.message, "code": err.code}
+
+
 def analyze(code, language):
     key = _cache_key(code, language)
     cached = _cache_get(key)

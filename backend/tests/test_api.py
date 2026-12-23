@@ -344,10 +344,11 @@ class ProjectTests(BaseCase):
         self.assertEqual(listing["projects"][0]["line_count"], 3)
         self.assertNotIn("code", listing["projects"][0])
 
-        upd = self.client.put(f"/api/projects/{pid}", json={
-            "code": "print(1)", "quality_score": 150, "analysis_cache": {"quality_score": 88}})
-        self.assertEqual(upd.get_json()["quality_score"], 100)
-        self.assertEqual(self.client.get(f"/api/projects/{pid}").get_json()["analysis_cache"], '{"quality_score": 88}')
+        project = self.client.get(f"/api/projects/{pid}").get_json()
+        self.assertEqual([f["path"] for f in project["files"]], ["main.py"])
+        self.assertEqual(project["files"][0]["content"], "a\nb\nc")
+        upd = self.client.put(f"/api/projects/{pid}", json={"name": "Renamed"})
+        self.assertEqual(upd.get_json()["name"], "Renamed")
 
         other = app.test_client()
         self.signup(client=other, email="other@example.com")

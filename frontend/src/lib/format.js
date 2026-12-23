@@ -57,3 +57,7 @@ export const OAUTH_ERRORS = {
 export function safeNext(next) {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 }
+
+export function shareUrl(token) {
+  return `${window.location.origin}/s/${token}`;
+}
