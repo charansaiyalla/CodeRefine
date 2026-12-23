@@ -1,0 +1,87 @@
+/* Design tokens. Every colour in the app comes from here. */
+
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --h-control: 36px;
+  --h-control-sm: 30px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 140ms;
+
+  --header-h: 56px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0c0f;
+  --bg-elev: #111317;
+  --bg-subtle: #16181d;
+  --bg-hover: #1c1f25;
+  --bg-active: #23262e;
+  --border: #22252c;
+  --border-strong: #2e323b;
+
+  --text: #ececef;
+  --text-2: #a1a5b0;
+  --text-3: #6b6f7b;
+
+  --accent: #4fd1a5;
+  --accent-hover: #6fdcb7;
+  --accent-fg: #05261a;
+  --accent-soft: rgba(79, 209, 165, 0.12);
+  --accent-ring: rgba(79, 209, 165, 0.32);
+
+  --danger: #f07470;
+  --danger-soft: rgba(240, 116, 112, 0.12);
+  --warn: #e9b44c;
+  --warn-soft: rgba(233, 180, 76, 0.12);
+  --info: #6ea8f5;
+  --info-soft: rgba(110, 168, 245, 0.12);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --overlay: rgba(4, 5, 7, 0.68);
+  --grid-line: rgba(255, 255, 255, 0.035);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f8;
+  --bg-elev: #ffffff;
+  --bg-subtle: #f1f1f3;
+  --bg-hover: #eaeaed;
+  --bg-active: #e2e2e6;
+  --border: #e3e3e8;
+  --border-strong: #d0d0d7;
+
+  --text: #111215;
+  --text-2: #50535e;
+  --text-3: #868996;
+
+  --accent: #0e9a6e;
+  --accent-hover: #0b8660;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(14, 154, 110, 0.1);
+  --accent-ring: rgba(14, 154, 110, 0.28);
+
+  --danger: #d6403a;
+  --danger-soft: rgba(214, 64, 58, 0.09);
+  --warn: #b57a06;
+  --warn-soft: rgba(181, 122, 6, 0.1);
+  --info: #2f6fd0;
+  --info-soft: rgba(47, 111, 208, 0.09);
+
+  --shadow-sm: 0 1px 2px rgba(16, 17, 20, 0.06);
+  --shadow: 0 8px 24px rgba(16, 17, 20, 0.08);
+  --shadow-lg: 0 24px 64px rgba(16, 17, 20, 0.14);
+  --overlay: rgba(17, 18, 21, 0.35);
+  --grid-line: rgba(0, 0, 0, 0.04);
+}

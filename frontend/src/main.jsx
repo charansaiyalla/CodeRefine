@@ -1,11 +1,15 @@
-import React from "react"
-import ReactDOM from "react-dom/client"
-import App from "./App"
-import "./index.css"
-import "./styles/common.css"
+// Global styles first, so page styles (imported by each page) can override them.
+import "./styles/theme.css";
+import "./styles/base.css";
+import "./styles/ui.css";
+import "./styles/layout.css";
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App";
+
+createRoot(document.getElementById("root")).render(
+  <StrictMode>
     <App />
-  </React.StrictMode>
-)
+  </StrictMode>
+);

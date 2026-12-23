@@ -1,37 +1,38 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
-import Login from "./pages/Login"
-import Dashboard from "./pages/Dashboard"
-import Editor from "./pages/Editor"
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeProvider";
+import { ToastProvider } from "./context/ToastProvider";
+import { GuestOnly, RequireAuth, WaitForAuth } from "./components/RouteGuards";
+import Landing from "./pages/Landing";
+import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import Dashboard from "./pages/Dashboard";
+import Settings from "./pages/Settings";
+import Editor from "./pages/Editor";
+import NotFound from "./pages/NotFound";
 
-const PrivateRoute = ({ children }) => {
-  const isAuth = localStorage.getItem("auth")
-  return isAuth ? children : <Navigate to="/" />
-}
-
-function App() {
+export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Login />} />
-        <Route
-          path="/dashboard"
-          element={
-            <PrivateRoute>
-              <Dashboard />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/editor"
-          element={
-            <PrivateRoute>
-              <Editor />
-            </PrivateRoute>
-          }
-        />
-      </Routes>
-    </BrowserRouter>
-  )
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/login" element={<GuestOnly><Login mode="login" /></GuestOnly>} />
+              <Route path="/signup" element={<GuestOnly><Login mode="signup" /></GuestOnly>} />
+              <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/editor" element={<WaitForAuth><Editor /></WaitForAuth>} />
+              <Route path="/editor/:id" element={<RequireAuth><Editor /></RequireAuth>} />
+              <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+              <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
+  );
 }
-
-export default App

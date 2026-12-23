@@ -1,13 +1,36 @@
 # Environment variables
 .env
+*.env
 backend/.env
+frontend/.env
+*.env.local
 
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 venv/
 .venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# SQLite Database
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+backend/database/*.db
 
 # Node
 node_modules/
 dist/
+build/
+.eslintcache
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,191 +1,293 @@
-import { useState, useEffect } from "react"
-import Speedometer from "./Speedometer"
+import { useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CircleCheck,
+  GitCompare,
+  Lightbulb,
+  RefreshCw,
+  ScanSearch,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
+import ScoreRing from "./ScoreRing";
+import { severityTone } from "../lib/format";
+import { collectIssues, splitComplexity } from "../lib/analysis";
 
-export default function AnalysisPanel({ analysis, loading, error, onApplyOptimized }) {
-  const [showOptimized, setShowOptimized] = useState(false)
-  const [activeTab, setActiveTab] = useState("time") // time or space
-  const [mounted, setMounted] = useState(false)
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+export default function AnalysisPanel({ analysis, loading, stale, onJump, onRerun, onShowDiff, onApply }) {
+  const [tab, setTab] = useState("issues");
 
-  if (loading) {
-    return (
-      <div className="analysis-panel center">
-        <div className="spinner"></div>
-        <p className="loading-text">Analyzing your code...</p>
-        <p className="loading-subtext">This may take a few seconds</p>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="analysis-panel">
-        <div className="error-card">
-          <div className="error-icon">⚠️</div>
-          <h3>Analysis Error</h3>
-          <p>{error}</p>
-        </div>
-      </div>
-    )
-  }
+  if (loading) return <PanelSkeleton />;
 
   if (!analysis) {
     return (
-      <div className="analysis-panel center">
-        <div className="empty-state">
-          <div className="empty-icon">🔍</div>
-          <h3>Ready to Analyze</h3>
-          <p>Write your code and click "Refine Code" to get started</p>
-          <div className="empty-features">
-            <div className="empty-feature">
-              <span>⚡</span>
-              <span>Instant complexity analysis</span>
-            </div>
-            <div className="empty-feature">
-              <span>🛡️</span>
-              <span>Error detection</span>
-            </div>
-            <div className="empty-feature">
-              <span>💡</span>
-              <span>Smart suggestions</span>
-            </div>
-          </div>
+      <div className="panel-empty">
+        <div className="empty-icon">
+          <ScanSearch />
         </div>
+        <h3>No analysis yet</h3>
+        <p>
+          Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> or click Analyze.
+        </p>
       </div>
-    )
+    );
   }
 
+  const issues = collectIssues(analysis);
+  const suggestions = analysis.suggestions;
+  const time = splitComplexity(analysis.time_complexity);
+  const space = splitComplexity(analysis.space_complexity);
+  const hasRewrite = !!analysis.optimized_code;
+
+  const tabs = [
+    { id: "issues", label: "Issues", count: issues.length },
+    { id: "suggestions", label: "Suggestions", count: suggestions.length },
+    { id: "rewrite", label: "Rewrite" },
+    { id: "score", label: "Score" },
+  ];
+
   return (
-    <div className="analysis-panel">
-      <div className="analysis-header">
-        <h2>Analysis Results</h2>
-        <div className="analysis-badges">
-          {analysis.errors && analysis.errors.length === 0 && (
-            <span className="badge badge-success">✓ No Errors</span>
-          )}
-          {analysis.errors && analysis.errors.length > 0 && (
-            <span className="badge badge-error">{analysis.errors.length} Error{analysis.errors.length > 1 ? 's' : ''}</span>
-          )}
+    <div className="panel-content">
+      <div className="panel-summary">
+        <ScoreRing score={analysis.quality_score} size={68} stroke={6} />
+        <div className="panel-summary-text">
+          <div className="panel-summary-title">
+            <strong>{analysis.score_label}</strong>
+            <span className={`badge ${analysis.engine === "ai" ? "badge-accent" : ""}`}>
+              {analysis.engine === "ai" ? (
+                <>
+                  <Sparkles /> AI review
+                </>
+              ) : (
+                "Basic check"
+              )}
+            </span>
+          </div>
+          {analysis.summary && <p>{analysis.summary}</p>}
         </div>
       </div>
 
-      {/* SPEEDOMETER - Code Quality Score */}
-      {analysis.quality_score !== undefined && (
-        <div className="analysis-card speedometer-card">
-          <div className="card-header">
-            <span className="card-icon">🎯</span>
-            <h3>Code Quality Score</h3>
-          </div>
-          <Speedometer score={analysis.quality_score} />
+      {analysis.notice && (
+        <div className="panel-notice">
+          <AlertTriangle />
+          <span>{analysis.notice}</span>
         </div>
       )}
 
-      {/* COMPLEXITY TABS - LeetCode Style - ALWAYS SHOW */}
-      <div className="analysis-card complexity-tabs-card">
-        <div className="complexity-tabs">
-          <button 
-            className={`tab-btn ${activeTab === 'time' ? 'tab-active' : ''}`}
-            onClick={() => setActiveTab('time')}
-          >
-            <span className="tab-icon">⏱️</span>
-            Time
-          </button>
-          <button 
-            className={`tab-btn ${activeTab === 'space' ? 'tab-active' : ''}`}
-            onClick={() => setActiveTab('space')}
-          >
-            <span className="tab-icon">💾</span>
-            Space
+      {stale && (
+        <div className="panel-stale">
+          <span>Code changed since this analysis</span>
+          <button className="btn btn-ghost btn-sm" onClick={onRerun}>
+            <RefreshCw /> Re-run
           </button>
         </div>
-        
-        <div className="tab-content">
-          {activeTab === 'time' && (
-            <div className="complexity-display">
-              <div className="complexity-label">Time Complexity</div>
-              <div className="complexity-value">
-                {analysis.time_complexity || "Not analyzed"}
-              </div>
-            </div>
-          )}
-          {activeTab === 'space' && (
-            <div className="complexity-display">
-              <div className="complexity-label">Space Complexity</div>
-              <div className="complexity-value">
-                {analysis.space_complexity || "Not analyzed"}
-              </div>
-            </div>
-          )}
-        </div>
+      )}
+
+      <div className="metrics">
+        <Metric label="Time" {...time} />
+        <Metric label="Space" {...space} />
       </div>
 
-      {/* ERRORS */}
-      {analysis.errors && analysis.errors.length > 0 && (
-        <div className="analysis-card error-card-section">
-          <div className="card-header">
-            <span className="card-icon">🛡️</span>
-            <h3>Errors Found</h3>
-          </div>
-          <ul className="bullet-list error-list">
-            {analysis.errors.map((e, i) => (
-              <li key={i} className="bullet-item error-item">
-                {e}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="tabs" role="tablist">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={`tab ${tab === t.id ? "active" : ""}`}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+            {t.count != null && <span className="tab-count">{t.count}</span>}
+          </button>
+        ))}
+      </div>
 
-      {/* SUGGESTIONS */}
-      {analysis.suggestions && analysis.suggestions.length > 0 && (
-        <div className="analysis-card suggestions-card">
-          <div className="card-header">
-            <span className="card-icon">💡</span>
-            <h3>Suggestions</h3>
-          </div>
-          <ul className="bullet-list suggestions-list">
-            {analysis.suggestions.map((s, i) => (
-              <li key={i} className="bullet-item suggestion-item">
-                {s}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="tab-body">
+        {tab === "issues" &&
+          (issues.length ? (
+            <ul className="item-list">
+              {issues.map((issue, i) => (
+                <li key={i} className="item">
+                  <span className={`dot dot-${severityTone(issue.severity)}`} />
+                  <div className="item-main">
+                    <div className="item-title">
+                      {issue.kind === "security" && <ShieldAlert className="item-kind-icon" />}
+                      {issue.title}
+                    </div>
+                    {issue.detail && <p>{issue.detail}</p>}
+                    {issue.fix && (
+                      <p className="item-fix">
+                        <ArrowRight /> {issue.fix}
+                      </p>
+                    )}
+                    <span className="item-meta">
+                      {issue.severity} · {issue.kind}
+                    </span>
+                  </div>
+                  {issue.line && (
+                    <button className="line-btn" onClick={() => onJump(issue.line)} title="Go to line">
+                      L{issue.line}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <AllClear text="No bugs or security issues found." />
+          ))}
 
-      {/* OPTIMIZED CODE */}
-      {analysis.optimized_code && analysis.optimized_code !== "Not available" && (
-        <div className="analysis-card optimized-card">
-          <div className="card-header">
-            <span className="card-icon">✨</span>
-            <h3>Optimized Code</h3>
-          </div>
-          
-          <div className="optimized-actions">
-            <button 
-              className="btn-toggle-code"
-              onClick={() => setShowOptimized(!showOptimized)}
-            >
-              {showOptimized ? "Hide Code" : "Show Code"}
-            </button>
-            <button 
-              className="btn-apply-code"
-              onClick={() => onApplyOptimized(analysis.optimized_code)}
-            >
-              <span>⚡</span> Apply to Editor
-            </button>
-          </div>
+        {tab === "suggestions" &&
+          (suggestions.length ? (
+            <ul className="item-list">
+              {suggestions.map((s, i) => (
+                <li key={i} className="item">
+                  <Lightbulb className="item-icon" />
+                  <div className="item-main">
+                    <div className="item-title">{s.title}</div>
+                    {s.problem && <p>{s.problem}</p>}
+                    {s.solution && (
+                      <p className="item-fix">
+                        <ArrowRight /> {s.solution}
+                      </p>
+                    )}
+                  </div>
+                  {s.line && (
+                    <button className="line-btn" onClick={() => onJump(s.line)} title="Go to line">
+                      L{s.line}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <AllClear text="Nothing to suggest." />
+          ))}
 
-          {showOptimized && (
-            <pre className="optimized-code-block">
-              <code>{analysis.optimized_code}</code>
-            </pre>
-          )}
-        </div>
-      )}
+        {tab === "rewrite" &&
+          (hasRewrite ? (
+            <Rewrite analysis={analysis} onShowDiff={onShowDiff} onApply={onApply} />
+          ) : (
+            <div className="panel-empty small">
+              <Sparkles />
+              <p>The rewrite needs the AI. Add a valid GEMINI_API_KEY to backend/.env.</p>
+            </div>
+          ))}
+
+        {tab === "score" && <ScoreBreakdown breakdown={analysis.score_breakdown} />}
+      </div>
     </div>
-  )
+  );
+}
+
+function Metric({ label, big, reason }) {
+  return (
+    <div className="metric">
+      <span className="metric-label">{label}</span>
+      <code className="metric-value">{big || "–"}</code>
+      {reason && <span className="metric-reason">{reason}</span>}
+    </div>
+  );
+}
+
+function AllClear({ text }) {
+  return (
+    <div className="panel-empty small">
+      <CircleCheck className="ok" />
+      <p>{text}</p>
+    </div>
+  );
+}
+
+function Rewrite({ analysis, onShowDiff, onApply }) {
+  const opt = analysis.optimization || {};
+  const cmp = opt.complexity_comparison || {};
+  return (
+    <div className="rewrite">
+      {opt.explanation && <p className="rewrite-text">{opt.explanation}</p>}
+      {(cmp.original_time || cmp.optimized_time) && (
+        <div className="compare">
+          <CompareRow label="Time" from={cmp.original_time} to={cmp.optimized_time} />
+          <CompareRow label="Space" from={cmp.original_space} to={cmp.optimized_space} />
+        </div>
+      )}
+      {opt.improvements?.length > 0 && (
+        <ul className="improvements">
+          {opt.improvements.map((imp, i) => (
+            <li key={i}>
+              <Check />
+              <span>
+                {imp.change}
+                {imp.category && <em> · {imp.category}</em>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="rewrite-actions">
+        <button className="btn btn-secondary btn-sm" onClick={onShowDiff}>
+          <GitCompare /> View diff
+        </button>
+        <button className="btn btn-primary btn-sm" onClick={onApply}>
+          <Check /> Apply
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CompareRow({ label, from, to }) {
+  if (!from && !to) return null;
+  return (
+    <div className="compare-row">
+      <span>{label}</span>
+      <code>{from || "?"}</code>
+      <ArrowRight />
+      <code className="to">{to || "?"}</code>
+    </div>
+  );
+}
+
+function ScoreBreakdown({ breakdown = {} }) {
+  return (
+    <ul className="breakdown">
+      {Object.entries(breakdown).map(([key, { score, max }]) => (
+        <li key={key}>
+          <div className="breakdown-head">
+            <span>{key}</span>
+            <span className="mono">
+              {score}/{max}
+            </span>
+          </div>
+          <div className="bar">
+            <div className="bar-fill" style={{ width: `${(score / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PanelSkeleton() {
+  return (
+    <div className="panel-content" aria-busy="true">
+      <div className="panel-summary">
+        <div className="skeleton" style={{ width: 68, height: 68, borderRadius: "50%" }} />
+        <div style={{ flex: 1 }}>
+          <div className="skeleton" style={{ height: 16, width: "40%" }} />
+          <div className="skeleton" style={{ height: 12, width: "85%", marginTop: 10 }} />
+          <div className="skeleton" style={{ height: 12, width: "60%", marginTop: 6 }} />
+        </div>
+      </div>
+      <div className="metrics">
+        <div className="skeleton" style={{ height: 64 }} />
+        <div className="skeleton" style={{ height: 64 }} />
+      </div>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="skeleton" style={{ height: 52, marginTop: 8 }} />
+      ))}
+    </div>
+  );
 }

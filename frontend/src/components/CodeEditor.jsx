@@ -1,81 +1,64 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
-import "../styles/editor.css";
+import { useTheme } from "../context/contexts";
+import { EDITOR_OPTIONS, defineThemes } from "../lib/monaco";
 
-export default function CodeEditor({ onRefine, code, setCode, loading }) {
-  const [language, setLanguage] = useState("cpp");
+const SEVERITY = { critical: 8, high: 8, medium: 4, low: 2 };
 
-  const handleRefineClick = () => {
-    if (!code.trim()) {
-      alert("Please enter some code");
-      return;
-    }
-    onRefine(code, language);
-  };
+/**
+ * Props:
+ *  issues   - [{line, severity, message}] shown as squiggles in the gutter
+ *  editorRef - receives the Monaco editor instance (for jump-to-line)
+ *  commands - {analyze, save} bound to Ctrl+Enter / Ctrl+S
+ */
+export default function CodeEditor({ value, onChange, language, issues = [], editorRef, commands }) {
+  const { theme } = useTheme();
+  const [monaco, setMonaco] = useState(null);
+  const commandsRef = useRef(commands);
+
+  useEffect(() => {
+    commandsRef.current = commands;
+  });
+
+  useEffect(() => {
+    const editor = editorRef?.current;
+    const model = editor?.getModel();
+    if (!monaco || !model) return;
+    const max = model.getLineCount();
+    monaco.editor.setModelMarkers(
+      model,
+      "coderefine",
+      issues
+        .filter((i) => i.line && i.line <= max)
+        .map((i) => ({
+          startLineNumber: i.line,
+          endLineNumber: i.line,
+          startColumn: model.getLineFirstNonWhitespaceColumn(i.line) || 1,
+          endColumn: model.getLineMaxColumn(i.line),
+          message: i.message,
+          severity: SEVERITY[i.severity] || 4,
+          source: "CodeRefine",
+        }))
+    );
+  }, [issues, monaco, editorRef, value]);
 
   return (
-    <div className="code-editor-container">
-      
-      {/* HEADER */}
-      <div className="editor-header">
-        <div className="editor-controls">
-          <select
-            className="language-select"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            disabled={loading}
-          >
-            <option value="cpp">C++</option>
-            <option value="c">C</option>
-            <option value="java">Java</option>
-            <option value="python">Python</option>
-          </select>
-
-          <button
-            className={`btn-refine ${loading ? 'btn-refine-loading' : ''}`}
-            onClick={handleRefineClick}
-            disabled={loading}
-          >
-            {loading ? (
-              <>
-                <span className="spinner-btn"></span>
-                Analyzing...
-              </>
-            ) : (
-              <>
-                <span className="btn-icon">🔍</span>
-                Refine Code
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* MONACO EDITOR */}
-      <div className="editor-wrapper">
-        <Editor
-          height="100%"
-          theme="vs-dark"
-          language={language}
-          value={code}
-          onChange={(value) => setCode(value || "")}
-          options={{
-            fontSize: 14,
-            minimap: { enabled: true },
-            scrollBeyondLastLine: false,
-            lineNumbers: 'on',
-            roundedSelection: false,
-            readOnly: loading,
-            cursorStyle: 'line',
-            wordWrap: 'on',
-            smoothScrolling: true,
-            cursorBlinking: 'smooth',
-            cursorSmoothCaretAnimation: true,
-            fontLigatures: true,
-          }}
-        />
-      </div>
-
+    <div className="code-editor">
+      <Editor
+        value={value}
+        onChange={(v) => onChange(v ?? "")}
+        language={language}
+        theme={theme === "dark" ? "cr-dark" : "cr-light"}
+        beforeMount={defineThemes}
+        onMount={(editor, m) => {
+          if (editorRef) editorRef.current = editor;
+          editor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.Enter, () => commandsRef.current?.analyze?.());
+          editor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => commandsRef.current?.save?.());
+          setMonaco(m);
+        }}
+        options={EDITOR_OPTIONS}
+        loading={<div className="spinner" />}
+      />
     </div>
   );
 }
